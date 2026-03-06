@@ -79,9 +79,9 @@ document.getElementById("sendBtn").addEventListener("click", async () => {
     await sleep(delay);
   }
 
-  // End signal: all-zero data octets
-  log("Sending end signal (127.0.0.0)");
-  await send("127.0.0.0", port);
+  // End signal: standard loopback
+  log("Sending end signal (127.0.0.1)");
+  await send("127.0.0.1", port);
 
   log("---- Transmission complete ----");
   status.textContent = `Sent ${bytes.length} bytes`;
