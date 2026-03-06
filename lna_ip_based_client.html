@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Stealth IP Client</title>
+<style>
+  body { font-family: sans-serif; margin: 2em; max-width: 600px; }
+  input, textarea, button { width: 100%; margin: 0.3em 0; padding: 0.5em; font-size: 1em; }
+  .small { font-size: 0.9em; color: #555; }
+  #log { white-space: pre-wrap; background: #f5f5f5; padding: 0.5em; border-radius: 6px; }
+</style>
+</head>
+<body>
+
+<h2>Stealth IP Client</h2>
+
+<label>Target Port:</label>
+<input id="port" type="number" value="443">
+
+<label>Per-Packet Delay (ms):</label>
+<input id="delay" type="number" value="50">
+
+<label>Message to send:</label>
+<textarea id="message" rows="3" placeholder="Enter message..."></textarea>
+
+<button id="sendBtn">Send</button>
+<div id="status" class="small"></div>
+
+<h3>Log</h3>
+<div id="log"></div>
+
+<script>
+const log = msg => {
+  document.getElementById("log").textContent += msg + "\n";
+  console.log(msg);
+};
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function send(ip, port, timeout = 800) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    await fetch(`https://${ip}:${port}/`, { mode: "no-cors", signal: controller.signal });
+  } catch (_) {
+    // expected (RST / timeout)
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+document.getElementById("sendBtn").addEventListener("click", async () => {
+  document.getElementById("log").textContent = "";
+  const port = parseInt(document.getElementById("port").value, 10);
+  const delay = parseInt(document.getElementById("delay").value, 10);
+  const message = document.getElementById("message").value;
+  const status = document.getElementById("status");
+
+  if (!message) {
+    alert("Enter a message.");
+    return;
+  }
+
+  const bytes = new TextEncoder().encode(message);
+
+  log("---- Transmission start ----");
+  log(`Message: ${message}`);
+  log(`Bytes: ${bytes.length}`);
+
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b1 = bytes[i];
+    const b2 = (i + 1 < bytes.length) ? bytes[i + 1] : 0;
+    const b3 = (i + 2 < bytes.length) ? bytes[i + 2] : 0;
+
+    const ip = `127.${b1}.${b2}.${b3}`;
+
+    log(`Packet: ${ip}`);
+    await send(ip, port);
+    await sleep(delay);
+  }
+
+  // End signal: all-zero data octets
+  log("Sending end signal (127.0.0.0)");
+  await send("127.0.0.0", port);
+
+  log("---- Transmission complete ----");
+  status.textContent = `Sent ${bytes.length} bytes`;
+});
+</script>
+
+</body>
+</html>
